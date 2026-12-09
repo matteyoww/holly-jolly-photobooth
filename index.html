@@ -4,6 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Holly Jolly Booth — Christmas Photobooth</title>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <style>
       @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700;800&display=swap");
       :root {
@@ -152,6 +154,27 @@
           800 6rem "Playfair Display",
           serif;
         text-shadow: 0 3px 18px #000;
+      }
+
+      .pairing-panel { margin: 0 0 22px; }
+      .pairing-actions { display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
+      #qrCode { background:#fff; padding:16px; border:1px solid #e6d8c4; border-radius:12px; width:292px; min-height:292px; display:grid; place-items:center; }
+      #qrCode img, #qrCode canvas { display:block; width:260px !important; height:260px !important; image-rendering:pixelated; }
+      .pairing-details { display:grid; gap:8px; justify-items:start; }
+      .pairing-details a { color:var(--green); font-weight:700; overflow-wrap:anywhere; }
+      .pairing-details button { margin-top:2px; }
+      .pairing-code { font-weight:700; letter-spacing:.12em; color:var(--green); overflow-wrap:anywhere; }
+      .pairing-panel button { max-width:240px; }
+      body.phone-camera-mode header, body.phone-camera-mode main > .hero,
+      body.phone-camera-mode main > .layout, body.phone-camera-mode main > footer { display:none; }
+      body.phone-camera-mode main { max-width:520px; padding-top:12vh; }
+      body.phone-camera-mode .pairing-panel { text-align:center; min-height:260px; display:grid; align-content:center; }
+      body.phone-camera-mode #pairingActions { display:none; }
+      body.phone-camera-mode #mobileCameraMessage[hidden] { display:none; }
+      body.phone-camera-mode #mobileCameraMessage { display:block; }
+      @media (max-width:600px) {
+        .pairing-actions { align-items:flex-start; }
+        #qrCode { min-width:100px; min-height:100px; }
       }
       .camera-actions {
         display: flex;
@@ -507,6 +530,24 @@
           time.
         </p>
       </section>
+
+      <section class="panel pairing-panel" id="pairingPanel">
+        <div class="panel-title">
+          <h2>📷 Camera source</h2>
+          <span class="pill" id="connectionState">Not connected</span>
+        </div>
+        <p id="pairingHelp" style="color:#796e62;margin:0 0 14px">
+          Connect your iPhone to Camo Studio first. Then choose Camo Camera below.
+        </p>
+        <div class="pairing-actions">
+          <label for="cameraSourceSelect" style="font-weight:700">Choose camera</label>
+          <select id="cameraSourceSelect" style="min-width:min(100%,280px);padding:12px;border:1px solid #d9c8ae;border-radius:12px;background:#fff9ef">
+            <option value="">Click “Find cameras” first</option>
+          </select>
+          <button class="secondary" id="findCamerasBtn" type="button">Find cameras</button>
+          <button class="primary" id="connectCameraBtn" type="button">Connect camera</button>
+        </div>
+      </section>
       <section class="layout">
         <div class="panel">
           <div class="panel-title">
@@ -526,7 +567,7 @@
             <button class="primary" id="captureBtn" disabled>
               ✦ Take photos
             </button>
-            <button class="secondary" id="startBtn">Enable camera</button>
+            <button class="secondary" id="startBtn" type="button">Connect phone</button>
             <button class="secondary" id="switchCameraBtn" type="button" hidden>↻ Switch camera</button>
           </div>
           <div class="settings">
@@ -616,7 +657,11 @@
       let stream = null,
         photos = [],
         busy = false,
-        cameraFacingMode = "user";
+        cameraFacingMode = "user",
+        peer = null,
+        activeCall = null,
+        isPhoneCameraMode = new URLSearchParams(location.search).has("camera"),
+        laptopPeerId = new URLSearchParams(location.search).get("camera");
       const shotCount = () =>
         document.getElementById("frame").value === "three" ? 3 : 4;
       function filterCSS() {
@@ -638,19 +683,28 @@
           rose: "sepia(.18) hue-rotate(325deg) saturate(1.12) contrast(.98) brightness(1.06)",
         }[f];
       }
-      async function startCamera() {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          statusEl.textContent =
-            "Camera access needs a secure HTTPS website. Open this site using your Vercel link.";
+      function setConnectionState(label) {
+        document.getElementById("connectionState").textContent = label;
+      }
+
+      function showPhoneCameraMode() {
+        document.body.classList.add("phone-camera-mode");
+        document.getElementById("pairingHelp").textContent =
+          "Keep this page open. Your phone is sending its camera view to the photobooth laptop.";
+        document.getElementById("mobileCameraMessage").hidden = false;
+      }
+
+      async function startPhoneCamera() {
+        const message = document.getElementById("mobileConnectionText");
+        if (!navigator.mediaDevices?.getUserMedia || !window.Peer) {
+          message.textContent =
+            "Camera or connection service unavailable. Open this HTTPS page in Safari or Chrome.";
           return;
         }
 
         try {
-          // Stop the previous camera before switching lenses.
-          if (stream) {
-            stream.getTracks().forEach((track) => track.stop());
-            stream = null;
-          }
+          message.textContent = "Requesting camera permission…";
+          if (stream) stream.getTracks().forEach((track) => track.stop());
 
           stream = await navigator.mediaDevices.getUserMedia({
             video: {
@@ -661,32 +715,201 @@
             audio: false
           });
 
+          if (activeCall) {
+            activeCall.close();
+            activeCall = null;
+          }
+
+          const connectPhoneStream = () => {
+            if (!peer || !peer.open) {
+              message.textContent = "Connecting to the laptop…";
+              return;
+            }
+            const call = peer.call(laptopPeerId, stream, { metadata: { role: "photobooth-camera" } });
+            if (!call) {
+              message.textContent = "Could not start the connection. Reopen the laptop QR link.";
+              return;
+            }
+            activeCall = call;
+            call.on("close", () => {
+              message.textContent = "Connection ended. Scan the laptop QR code again.";
+            });
+            call.on("error", (err) => {
+              message.textContent = "Camera stream error: " + err.message;
+            });
+            message.textContent = cameraFacingMode === "environment"
+              ? "Back camera ready. Keep this page open; use the laptop to take photos."
+              : "Front camera ready. Keep this page open; use the laptop to take photos.";
+          };
+
+          if (peer && peer.open) {
+            connectPhoneStream();
+          } else {
+            if (peer) peer.destroy();
+            peer = new Peer();
+            peer.on("open", connectPhoneStream);
+            peer.on("error", (err) => {
+              message.textContent = "Connection error: " + err.type + ". Refresh and scan again.";
+            });
+            peer.on("disconnected", () => {
+              message.textContent = "Internet connection interrupted. Reconnecting…";
+              peer.reconnect();
+            });
+          }
+        } catch (error) {
+          console.error("Phone camera setup failed:", error);
+          message.textContent = error.name === "NotAllowedError"
+            ? "Camera permission was blocked. Allow camera access in your browser settings, then reload."
+            : "Could not start the camera: " + error.message;
+        }
+      }
+
+      async function listCameras() {
+        const select = document.getElementById("cameraSourceSelect");
+        const state = document.getElementById("connectionState");
+        if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+          state.textContent = "Camera API unavailable";
+          statusEl.textContent = "Open the deployed HTTPS Vercel website in Chrome. Camera access does not work from an ordinary downloaded file.";
+          return;
+        }
+
+        select.innerHTML = '<option value="">Checking cameras…</option>';
+        state.textContent = "Checking cameras…";
+
+        try {
+          // Enumerate once before permission; some browsers expose device IDs
+          // even while labels are hidden.
+          let devices = await navigator.mediaDevices.enumerateDevices();
+
+          // Request permission to reveal camera labels. Do not abort detection
+          // if the permission prompt is dismissed; show the diagnostic instead.
+          let permissionError = null;
+          let temporaryStream = null;
+          try {
+            temporaryStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          } catch (error) {
+            permissionError = error;
+          } finally {
+            temporaryStream?.getTracks().forEach(track => track.stop());
+          }
+
+          devices = await navigator.mediaDevices.enumerateDevices();
+          const cameras = devices.filter(device => device.kind === "videoinput");
+          select.innerHTML = "";
+
+          if (!cameras.length) {
+            select.add(new Option("No cameras visible to Chrome", ""));
+            state.textContent = "No cameras detected";
+            statusEl.textContent = permissionError
+              ? `Chrome camera permission failed (${permissionError.name}). Check the camera icon beside the address bar, Windows Settings > Privacy & security > Camera, and use the HTTPS Vercel site.`
+              : "Chrome reports zero video devices. Check Windows camera privacy settings and whether Camo Virtual Camera is installed and enabled.";
+            return;
+          }
+
+          cameras.forEach((camera, index) => {
+            const label = camera.label && camera.label.trim()
+              ? camera.label
+              : `Camera ${index + 1} (unnamed — check site permission)`;
+            select.add(new Option(label, camera.deviceId));
+          });
+
+          const camo = cameras.find(camera => /camo/i.test(camera.label));
+          if (camo) select.value = camo.deviceId;
+
+          state.textContent = `${cameras.length} camera(s) found`;
+          statusEl.textContent = permissionError
+            ? `Found ${cameras.length} camera(s), but Chrome permission is blocked (${permissionError.name}). Allow camera access using the icon beside the address bar, then click Find cameras again.`
+            : camo
+              ? "Camo is detected. Select it and click Connect camera."
+              : "Cameras are detected. Choose Camo from the list if available, then click Connect camera.";
+        } catch (error) {
+          select.innerHTML = '<option value="">Camera check failed</option>';
+          state.textContent = "Detection error";
+          statusEl.textContent = `Camera detection failed: ${error.name || "Error"} — ${error.message}`;
+        }
+      }
+
+      async function startCamera() {
+        const select = document.getElementById("cameraSourceSelect");
+        const deviceId = select.value;
+        const state = document.getElementById("connectionState");
+        if (!navigator.mediaDevices?.getUserMedia) {
+          statusEl.textContent = "Camera access requires Chrome on HTTPS (or localhost). Do not open the downloaded HTML file.";
+          return;
+        }
+        if (!deviceId) {
+          statusEl.textContent = "Click Find cameras and choose Camo first.";
+          return;
+        }
+
+        try {
+          if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+            stream = null;
+          }
+          state.textContent = "Opening camera…";
+          statusEl.textContent = "Waiting for Chrome to open the selected camera…";
+
+          let nextStream;
+          try {
+            // Start with only the device ID. Some virtual cameras reject
+            // requested resolution constraints even when the device is healthy.
+            nextStream = await navigator.mediaDevices.getUserMedia({
+              video: { deviceId: { exact: deviceId } },
+              audio: false
+            });
+          } catch (firstError) {
+            console.warn("Basic camera request failed; retrying with ideal constraints.", firstError);
+            nextStream = await navigator.mediaDevices.getUserMedia({
+              video: {
+                deviceId: { ideal: deviceId },
+                width: { ideal: 1280 },
+                height: { ideal: 960 }
+              },
+              audio: false
+            });
+          }
+
+          stream = nextStream;
+          const track = stream.getVideoTracks()[0];
+          if (!track) throw new Error("The selected device did not provide a video track.");
+
+          track.onended = () => {
+            captureBtn.disabled = true;
+            state.textContent = "Camera stopped";
+            statusEl.textContent = "The camera feed ended. Check Camo Studio, then click Connect camera again.";
+          };
+
+          video.pause();
           video.srcObject = stream;
+          video.style.display = "block";
+          video.style.transform = "none";
+          video.style.filter = filterCSS();
+          await new Promise((resolve, reject) => {
+            if (video.readyState >= 2) return resolve();
+            const timer = setTimeout(() => reject(new Error("Camera connected but no video frames arrived within 10 seconds.")), 10000);
+            video.onloadeddata = () => { clearTimeout(timer); resolve(); };
+            video.onerror = () => { clearTimeout(timer); reject(new Error("The browser could not decode the camera video.")); };
+          });
           await video.play();
 
-          video.style.display = "block";
-          video.style.filter = filterCSS();
           placeholder.style.display = "none";
-          startBtn.textContent = "Camera ready ✓";
           captureBtn.disabled = false;
-          document.getElementById("switchCameraBtn").hidden = false;
-          statusEl.textContent = cameraFacingMode === "environment"
-            ? "Back camera is ready! Choose a filter, then take your photos."
-            : "Front camera is ready! Choose a filter, then take your photos.";
+          startBtn.textContent = "Camera connected ✓";
+          state.textContent = "Camera connected";
+          const settings = track.getSettings ? track.getSettings() : {};
+          statusEl.textContent = `Live camera connected${settings.width && settings.height ? ` (${settings.width} × ${settings.height})` : ""}. Use the laptop controls to take photos.`;
         } catch (error) {
-          console.error("Camera error:", error);
-          statusEl.textContent =
-            "Could not access that camera. Check camera permissions or try switching back.";
-          if (cameraFacingMode === "environment") {
-            cameraFacingMode = "user";
-          }
+          console.error("Camera connection failed:", error);
+          state.textContent = "Camera failed";
+          captureBtn.disabled = true;
+          statusEl.textContent = `Chrome detected the camera, but could not display its video: ${error.name || "Error"} — ${error.message}. Close other apps using Camo, then retry.`;
         }
       }
 
       async function switchCamera() {
-        if (busy) return;
-        cameraFacingMode = cameraFacingMode === "user" ? "environment" : "user";
-        await startCamera();
+        await listCameras();
+        statusEl.textContent = "Choose another camera from the camera selector, then click Connect camera.";
       }
 
       function drawPhoto() {
@@ -710,10 +933,7 @@
         canvas.width = w;
         canvas.height = h;
         ctx.save();
-        if (cameraFacingMode === "user") {
-          ctx.translate(w, 0);
-          ctx.scale(-1, 1);
-        }
+        // Preserve the camera's native orientation (Camo controls mirroring).
         ctx.filter = filterCSS();
         ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, w, h);
         ctx.restore();
@@ -978,6 +1198,11 @@
       }
       startBtn.addEventListener("click", startCamera);
       document.getElementById("switchCameraBtn").addEventListener("click", switchCamera);
+      document.getElementById("findCamerasBtn").addEventListener("click", listCameras);
+      document.getElementById("connectCameraBtn").addEventListener("click", startCamera);
+      document.getElementById("cameraSourceSelect").addEventListener("change", () => {
+        statusEl.textContent = "Camera selected. Click Connect camera to show its live preview.";
+      });
       captureBtn.addEventListener("click", takePhotos);
       document.getElementById("retakeBtn").addEventListener("click", reset);
       document
