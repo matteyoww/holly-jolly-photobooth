@@ -159,6 +159,16 @@
         flex-wrap: wrap;
         margin-top: 14px;
       }
+      .camera-actions #captureBtn {
+        flex: 1 1 auto;
+        min-height: 46px;
+      }
+      .camera-actions #startBtn {
+        flex: 0 0 auto;
+        min-height: 42px;
+        padding: 9px 13px;
+        font-size: 0.8rem;
+      }
       button,
       select {
         font:
@@ -406,6 +416,17 @@
         color: #8a7d6f;
         margin-top: 10px;
         min-height: 18px;
+        line-height: 1.6;
+      }
+      .status a.download-link {
+        display: inline-block;
+        margin-top: 7px;
+        padding: 8px 13px;
+        border-radius: 999px;
+        background: #214b3b;
+        color: #fff8e9;
+        font-weight: 700;
+        text-decoration: none;
       }
       .bottom-actions {
         display: flex;
@@ -438,6 +459,36 @@
           min-height: 280px;
         }
       }
+    
+      /* Mobile and small-screen layout */
+      @media (max-width: 768px) {
+        body { overflow-x: hidden; }
+        header { padding: 16px; gap: 10px; flex-wrap: wrap; }
+        .brand { font-size: 1.1rem; }
+        .pill { font-size: .68rem; padding: 7px 10px; }
+        main { padding: 14px 12px 34px; }
+        .hero { margin: 8px auto 22px; }
+        h1 { font-size: clamp(2.25rem, 10vw, 3rem); }
+        .layout { grid-template-columns: minmax(0, 1fr); gap: 15px; }
+        .panel { padding: 14px; border-radius: 18px; }
+        .camera-wrap { width: 100%; aspect-ratio: 4 / 3; }
+        .camera-actions { display: flex; align-items: center; gap: 8px; }
+        .camera-actions #captureBtn { flex: 1 1 auto; width: auto; min-height: 48px; }
+        .camera-actions #startBtn { flex: 0 0 auto; width: auto; min-height: 42px; }
+        .settings { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .setting select { min-height: 44px; font-size:  .82rem; }
+        .preview { min-height: 280px; padding: 12px; }
+        .strip { width: min(100%, 245px); }
+        .bottom-actions { flex-direction: column; }
+        .bottom-actions button { min-height: 48px; width: 100%; }
+        button, select { touch-action: manipulation; }
+      }
+      @media (max-width: 380px) {
+        .settings { grid-template-columns: 1fr; }
+        h1 { font-size: 2.15rem; }
+        .panel-title h2 { font-size: 1.05rem; }
+      }
+
     </style>
   </head>
   <body>
@@ -472,10 +523,10 @@
             <div id="countdown"></div>
           </div>
           <div class="camera-actions">
-            <button class="primary" id="startBtn">Enable camera</button>
-            <button class="secondary" id="captureBtn" disabled>
+            <button class="primary" id="captureBtn" disabled>
               ✦ Take photos
             </button>
+            <button class="secondary" id="startBtn">Enable camera</button>
           </div>
           <div class="settings">
             <div class="setting">
@@ -485,7 +536,14 @@
                 <option value="warm">Cozy warm</option>
                 <option value="mono">Classic B&W</option>
                 <option value="vintage">Vintage</option>
-                <option value="bright">Snow glow</option>
+                <option value="bright">Soft flash</option>
+                <option value="softfilm">Soft film</option>
+                <option value="portra">Portra tones</option>
+                <option value="clean">Clean neutral</option>
+                <option value="muted">Muted mood</option>
+                <option value="golden">Golden hour</option>
+                <option value="cool">Cool daylight</option>
+                <option value="rose">Soft rose</option>
               </select>
             </div>
             <div class="setting">
@@ -562,35 +620,56 @@
       function filterCSS() {
         const f = document.getElementById("filter").value;
         return {
+          // Deliberately distinct, restrained looks. These same values are
+          // used by the live preview and the exported photos.
           none: "none",
-          warm: "sepia(.18) saturate(1.18) brightness(1.04)",
-          mono: "grayscale(1) contrast(1.08)",
-          vintage: "sepia(.38) contrast(.92) saturate(.82)",
-          bright: "brightness(1.16) saturate(.88) contrast(.94)",
+          warm: "sepia(.22) saturate(1.28) contrast(1.04) brightness(1.02)",
+          mono: "grayscale(1) contrast(1.16) brightness(1.02)",
+          vintage: "sepia(.32) saturate(.78) contrast(.88) brightness(1.06)",
+          bright: "brightness(1.10) contrast(1.10) saturate(.92)",
+          softfilm: "contrast(.88) saturate(.78) brightness(1.08) sepia(.13)",
+          portra: "sepia(.16) saturate(1.22) contrast(.92) brightness(1.06)",
+          clean: "contrast(1.12) saturate(.86) brightness(1.08)",
+          muted: "contrast(.94) saturate(.55) brightness(1.06)",
+          golden: "sepia(.28) saturate(1.30) contrast(1.02) brightness(1.06)",
+          cool: "saturate(.82) hue-rotate(12deg) contrast(1.10) brightness(1.06)",
+          rose: "sepia(.18) hue-rotate(325deg) saturate(1.12) contrast(.98) brightness(1.06)",
         }[f];
       }
       async function startCamera() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          statusEl.textContent =
+            "Camera access needs a secure HTTPS website. Open this site using your Vercel link.";
+          return;
+        }
+
         try {
           stream = await navigator.mediaDevices.getUserMedia({
             video: {
-              facingMode: "user",
+              facingMode: { ideal: "user" },
               width: { ideal: 1280 },
-              height: { ideal: 960 },
+              height: { ideal: 960 }
             },
-            audio: false,
+            audio: false
           });
+
           video.srcObject = stream;
+          await video.play();
+
           video.style.display = "block";
+          video.style.filter = filterCSS();
           placeholder.style.display = "none";
           startBtn.textContent = "Camera ready ✓";
           captureBtn.disabled = false;
           statusEl.textContent =
             "Camera is ready! Choose a filter, then take your photos.";
-        } catch (e) {
+        } catch (error) {
+          console.error("Camera error:", error);
           statusEl.textContent =
-            "Camera access was blocked. Allow camera permission in your browser and try again.";
+            "Camera unavailable. Allow camera access in your browser settings, then reload this page.";
         }
       }
+
       function drawPhoto() {
         const w = video.videoWidth || 640,
           h = video.videoHeight || 480;
@@ -603,7 +682,7 @@
         ctx.drawImage(video, 0, 0, w, h);
         ctx.restore();
         ctx.filter = "none";
-        return canvas.toDataURL("image/jpeg", 0.92);
+        return canvas.toDataURL("image/png");
       }
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       async function takePhotos() {
@@ -699,11 +778,25 @@
         };
         const theme =
           themes[document.getElementById("borderStyle").value] || themes.pine;
+        // Use the captured photo's real aspect ratio so the download never
+        // crops or stretches the original image to fit an arbitrary frame.
+        const firstPhoto = new Image();
+        firstPhoto.src = photos[0];
+        await new Promise((resolve) => {
+          if (firstPhoto.complete && firstPhoto.naturalWidth) resolve();
+          else {
+            firstPhoto.onload = resolve;
+            firstPhoto.onerror = resolve;
+          }
+        });
+
         const total = photos.length,
           width = 900,
           margin = 62,
           photoW = width - 2 * margin,
-          photoH = photoW * 0.68,
+          photoH = firstPhoto.naturalWidth
+            ? photoW * (firstPhoto.naturalHeight / firstPhoto.naturalWidth)
+            : photoW * 0.75,
           gap = 24;
         const top = 235,
           bottom = 165,
@@ -774,15 +867,9 @@
           c.fillStyle = theme.mat;
           c.fillRect(margin - 8, y - 8, photoW + 16, photoH + 16);
           if (img.complete && img.naturalWidth) {
-            const ratio = Math.max(photoW / img.width, photoH / img.height);
-            const sw = photoW / ratio,
-              sh = photoH / ratio;
-            c.save();
-            c.beginPath();
-            c.rect(margin, y, photoW, photoH);
-            c.clip();
-            c.drawImage(img, (width - sw) / 2, y + (photoH - sh) / 2, sw, sh);
-            c.restore();
+            // Draw the entire captured photo into a matching-ratio frame.
+            // This avoids the previous cover-style crop during export.
+            c.drawImage(img, margin, y, photoW, photoH);
           }
           c.strokeStyle = theme.line;
           c.lineWidth = 2;
@@ -800,10 +887,41 @@
           footerY + 34,
         );
 
-        const a = document.createElement("a");
-        a.download = "holly-jolly-christmas-keepsake.png";
-        a.href = out.toDataURL("image/png");
-        a.click();
+        // Create a PNG and provide a visible, user-clickable download link.
+        // Some browsers block automatic downloads after asynchronous canvas export,
+        // so the visible link is the reliable fallback (and works in Chrome).
+        out.toBlob((blob) => {
+          if (!blob) {
+            statusEl.textContent = "Could not create the keepsake. Please try again.";
+            return;
+          }
+
+          const fileName = "holly-jolly-christmas-keepsake.png";
+          const url = URL.createObjectURL(blob);
+          statusEl.innerHTML = "Your keepsake is ready! If it didn't download automatically, tap below:";
+
+          const link = document.createElement("a");
+          link.className = "download-link";
+          link.href = url;
+          link.download = fileName;
+          link.textContent = "↓ Download your keepsake";
+          link.setAttribute("aria-label", "Download Christmas keepsake PNG");
+          statusEl.appendChild(document.createElement("br"));
+          statusEl.appendChild(link);
+
+          // Try an automatic download; the visible link remains available if Chrome
+          // or a mobile browser blocks this programmatic click.
+          const autoLink = document.createElement("a");
+          autoLink.href = url;
+          autoLink.download = fileName;
+          autoLink.style.display = "none";
+          document.body.appendChild(autoLink);
+          autoLink.click();
+          autoLink.remove();
+
+          // Keep the URL alive long enough for the user to tap the fallback link.
+          setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
+        }, "image/png");
       }
       startBtn.addEventListener("click", startCamera);
       captureBtn.addEventListener("click", takePhotos);
@@ -816,8 +934,10 @@
         reset();
       });
       document.getElementById("filter").addEventListener("change", () => {
+        // Apply the selected look to the live camera immediately.
+        video.style.filter = filterCSS();
         statusEl.textContent =
-          "Filter updated — your next shots will use this look.";
+          "Live filter updated — what you see is what will be captured.";
       });
       document
         .getElementById("borderStyle")
