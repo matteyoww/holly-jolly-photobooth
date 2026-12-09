@@ -527,6 +527,7 @@
               ✦ Take photos
             </button>
             <button class="secondary" id="startBtn">Enable camera</button>
+            <button class="secondary" id="switchCameraBtn" type="button" hidden>↻ Switch camera</button>
           </div>
           <div class="settings">
             <div class="setting">
@@ -614,7 +615,8 @@
         thumbs = document.getElementById("thumbs");
       let stream = null,
         photos = [],
-        busy = false;
+        busy = false,
+        cameraFacingMode = "user";
       const shotCount = () =>
         document.getElementById("frame").value === "three" ? 3 : 4;
       function filterCSS() {
@@ -644,9 +646,15 @@
         }
 
         try {
+          // Stop the previous camera before switching lenses.
+          if (stream) {
+            stream.getTracks().forEach((track) => track.stop());
+            stream = null;
+          }
+
           stream = await navigator.mediaDevices.getUserMedia({
             video: {
-              facingMode: { ideal: "user" },
+              facingMode: { ideal: cameraFacingMode },
               width: { ideal: 1280 },
               height: { ideal: 960 }
             },
@@ -661,13 +669,24 @@
           placeholder.style.display = "none";
           startBtn.textContent = "Camera ready ✓";
           captureBtn.disabled = false;
-          statusEl.textContent =
-            "Camera is ready! Choose a filter, then take your photos.";
+          document.getElementById("switchCameraBtn").hidden = false;
+          statusEl.textContent = cameraFacingMode === "environment"
+            ? "Back camera is ready! Choose a filter, then take your photos."
+            : "Front camera is ready! Choose a filter, then take your photos.";
         } catch (error) {
           console.error("Camera error:", error);
           statusEl.textContent =
-            "Camera unavailable. Allow camera access in your browser settings, then reload this page.";
+            "Could not access that camera. Check camera permissions or try switching back.";
+          if (cameraFacingMode === "environment") {
+            cameraFacingMode = "user";
+          }
         }
+      }
+
+      async function switchCamera() {
+        if (busy) return;
+        cameraFacingMode = cameraFacingMode === "user" ? "environment" : "user";
+        await startCamera();
       }
 
       function drawPhoto() {
@@ -691,8 +710,10 @@
         canvas.width = w;
         canvas.height = h;
         ctx.save();
-        ctx.translate(w, 0);
-        ctx.scale(-1, 1);
+        if (cameraFacingMode === "user") {
+          ctx.translate(w, 0);
+          ctx.scale(-1, 1);
+        }
         ctx.filter = filterCSS();
         ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, w, h);
         ctx.restore();
@@ -922,23 +943,26 @@
         link.setAttribute("aria-label", "Open or download Christmas keepsake PNG");
         statusEl.appendChild(link);
 
-        // Share must be attempted while this action still has the user's gesture.
-        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        // Use native file sharing on phones only. Desktop browsers download directly.
+        const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+          (window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+
+        if (isMobile && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
           try {
             await navigator.share({
               files: [file],
               title: "My Holly Jolly Keepsake",
               text: "My Christmas photobooth keepsake"
             });
-            statusEl.firstChild.textContent = "Keepsake shared! You can also use the link below.";
+            statusEl.firstChild.textContent = "Keepsake ready! If you didn't save it from the share menu, use the link below.";
           } catch (error) {
-            // A dismissed share sheet is not an export failure; keep the fallback link.
             if (error.name !== "AbortError") {
               statusEl.firstChild.textContent = "Your keepsake is ready. Use the link below to save it.";
             }
           }
         } else {
-          // Desktop and unsupported browsers: attempt a regular file download.
+          // Desktop: trigger one direct download, not the Windows Share panel.
+          link.style.display = "none";
           const autoLink = document.createElement("a");
           autoLink.href = url;
           autoLink.download = fileName;
@@ -946,12 +970,14 @@
           document.body.appendChild(autoLink);
           autoLink.click();
           autoLink.remove();
+          statusEl.textContent = "Your keepsake has been downloaded.";
         }
 
         // Keep the object URL alive while the user may still tap the fallback link.
         setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
       }
       startBtn.addEventListener("click", startCamera);
+      document.getElementById("switchCameraBtn").addEventListener("click", switchCamera);
       captureBtn.addEventListener("click", takePhotos);
       document.getElementById("retakeBtn").addEventListener("click", reset);
       document
