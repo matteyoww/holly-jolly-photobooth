@@ -671,15 +671,30 @@
       }
 
       function drawPhoto() {
-        const w = video.videoWidth || 640,
-          h = video.videoHeight || 480;
+        // Match the visible camera box and keepsake frames (4:3).
+        // Mobile front cameras may provide portrait video; crop it the same
+        // way object-fit: cover displays it in the 4:3 camera box.
+        const sourceW = video.videoWidth || 640;
+        const sourceH = video.videoHeight || 480;
+        const targetRatio = 4 / 3;
+        let cropW = sourceW;
+        let cropH = sourceH;
+        if (sourceW / sourceH > targetRatio) {
+          cropW = sourceH * targetRatio;
+        } else {
+          cropH = sourceW / targetRatio;
+        }
+        const sx = (sourceW - cropW) / 2;
+        const sy = (sourceH - cropH) / 2;
+        const w = 1200;
+        const h = 900;
         canvas.width = w;
         canvas.height = h;
         ctx.save();
         ctx.translate(w, 0);
         ctx.scale(-1, 1);
         ctx.filter = filterCSS();
-        ctx.drawImage(video, 0, 0, w, h);
+        ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, w, h);
         ctx.restore();
         ctx.filter = "none";
         return canvas.toDataURL("image/png");
@@ -778,25 +793,13 @@
         };
         const theme =
           themes[document.getElementById("borderStyle").value] || themes.pine;
-        // Use the captured photo's real aspect ratio so the download never
-        // crops or stretches the original image to fit an arbitrary frame.
-        const firstPhoto = new Image();
-        firstPhoto.src = photos[0];
-        await new Promise((resolve) => {
-          if (firstPhoto.complete && firstPhoto.naturalWidth) resolve();
-          else {
-            firstPhoto.onload = resolve;
-            firstPhoto.onerror = resolve;
-          }
-        });
-
+        // Keep the exported photo frames identical to the 4:3 camera box
+        // and on-screen keepsake preview, including on portrait mobile cameras.
         const total = photos.length,
           width = 900,
           margin = 62,
           photoW = width - 2 * margin,
-          photoH = firstPhoto.naturalWidth
-            ? photoW * (firstPhoto.naturalHeight / firstPhoto.naturalWidth)
-            : photoW * 0.75,
+          photoH = photoW * 0.75,
           gap = 24;
         const top = 235,
           bottom = 165,
