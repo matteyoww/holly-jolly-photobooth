@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Holly Jolly Booth — Christmas Photobooth</title>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700;800&display=swap");
+      :root {
+        --red: #a8323e;
+        --deep: #702b35;
+        --green: #234b3b;
+        --cream: #fff9ef;
+        --gold: #d7ad68;
+        --ink: #2d2925;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f4eee4;
+        color: var(--ink);
+        font-family: "DM Sans", sans-serif;
+        min-height: 100vh;
+      }
+      body:before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0.12;
+        background-image: radial-gradient(#a8323e 1px, transparent 1px);
+        background-size: 22px 22px;
+      }
+      header {
+        padding: 22px 5vw;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        position: relative;
+        z-index: 1;
+      }
+      .brand {
+        font-family: "Playfair Display", serif;
+        font-size: 1.35rem;
+        color: var(--green);
+        letter-spacing: 0.02em;
+      }
+      .brand span {
+        color: var(--red);
+      }
+      .pill {
+        border: 1px solid #d9c8ae;
+        border-radius: 99px;
+        padding: 8px 14px;
+        font-size: 0.75rem;
+        color: #786b5d;
+        background: #fff9ef;
+      }
+      main {
+        max-width: 1180px;
+        margin: auto;
+        padding: 20px 24px 56px;
+        position: relative;
+        z-index: 1;
+      }
+      .hero {
+        text-align: center;
+        margin: 10px auto 28px;
+      }
+      .eyebrow {
+        text-transform: uppercase;
+        letter-spacing: 0.24em;
+        font-size: 0.68rem;
+        color: var(--red);
+        font-weight: 700;
+      }
+      h1 {
+        font:
+          800 clamp(2.4rem, 6vw, 4.6rem)/1.02 "Playfair Display",
+          serif;
+        color: var(--green);
+        margin: 10px 0;
+      }
+      .hero p {
+        color: #796e62;
+        margin: 10px 0;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1.35fr) minmax(290px, 0.8fr);
+        gap: 22px;
+        align-items: start;
+      }
+      .panel {
+        background: rgba(255, 251, 244, 0.94);
+        border: 1px solid #e6d8c4;
+        border-radius: 24px;
+        padding: 20px;
+        box-shadow: 0 16px 45px #49321b12;
+      }
+      .panel-title {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 14px;
+      }
+      .panel-title h2 {
+        font:
+          700 1.2rem "Playfair Display",
+          serif;
+        margin: 0;
+        color: var(--green);
+      }
+      .camera-wrap {
+        background: #171b18;
+        border-radius: 18px;
+        overflow: hidden;
+        position: relative;
+        aspect-ratio: 4/3;
+        display: grid;
+        place-items: center;
+      }
+      video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transform: scaleX(-1);
+        display: none;
+      }
+      .camera-placeholder {
+        color: #f5e9d8;
+        text-align: center;
+        padding: 20px;
+      }
+      .camera-placeholder .big {
+        font-size: 3rem;
+      }
+      .camera-placeholder p {
+        color: #d4c4b1;
+        font-size: 0.9rem;
+      }
+      #countdown {
+        position: absolute;
+        inset: 0;
+        display: none;
+        place-items: center;
+        background: #0005;
+        color: white;
+        font:
+          800 6rem "Playfair Display",
+          serif;
+        text-shadow: 0 3px 18px #000;
+      }
+      .camera-actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 14px;
+      }
+      button,
+      select {
+        font:
+          600 0.88rem "DM Sans",
+          sans-serif;
+        border-radius: 12px;
+        border: 1px solid #dfd1bc;
+        padding: 11px 15px;
+        cursor: pointer;
+      }
+      button.primary {
+        background: var(--red);
+        border-color: var(--red);
+        color: white;
+        flex: 1;
+      }
+      button.primary:hover {
+        background: #8f2935;
+      }
+      button.secondary {
+        background: #fffaf2;
+        color: var(--green);
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .settings {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-top: 16px;
+      }
+      .setting label {
+        display: block;
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: #817466;
+        margin: 0 0 6px;
+      }
+      .setting select {
+        width: 100%;
+        background: #fffaf2;
+        color: var(--ink);
+      }
+      .preview {
+        background: #eee3d3;
+        border-radius: 18px;
+        min-height: 320px;
+        padding: 16px;
+        display: grid;
+        place-items: center;
+      }
+      .strip {
+        width: min(100%, 245px);
+        background: #fffdf8;
+        padding: 14px 14px 18px;
+        box-shadow: 0 10px 28px #3c2b1c30;
+        transform: rotate(-1deg);
+        text-align: center;
+        border: 1px solid #e8d8bd;
+        position: relative;
+      }
+      .strip:before {
+        content: "✦  ❄  ✦";
+        display: block;
+        color: #c49a58;
+        font-size: 0.68rem;
+        letter-spacing: 0.3em;
+        margin: 0 0 7px;
+      }
+      .strip-head {
+        font:
+          700 1.18rem "Playfair Display",
+          serif;
+        color: var(--red);
+        margin: 2px 0 3px;
+      }
+      .strip-sub {
+        font-size: 0.54rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: #95816a;
+        margin-bottom: 10px;
+      }
+      .strip-photos {
+        display: grid;
+        gap: 8px;
+      }
+      .shot {
+        aspect-ratio: 4/3;
+        background: #e8dfd2;
+        overflow: hidden;
+        position: relative;
+        border: 3px solid #f4ead8;
+        outline: 1px solid #e4d2b6;
+      }
+      .shot img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .shot.empty {
+        display: grid;
+        place-items: center;
+        color: #a99b89;
+        font-size: 0.72rem;
+      }
+      .strip-foot {
+        font:
+          700 0.58rem "DM Sans",
+          sans-serif;
+        letter-spacing: 0.16em;
+        color: var(--green);
+        margin-top: 12px;
+      }
+      .strip-date {
+        font-size: 0.5rem;
+        color: #a18d72;
+        margin-top: 4px;
+      }
+      /* Minimal, selectable keepsake palettes */
+      .settings {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .strip {
+        transform: none;
+        border: 5px solid var(--frame-line);
+        background-color: var(--paper);
+        box-shadow: 0 8px 22px #3c2b1c18;
+        padding: 17px 14px 19px;
+      }
+      .strip:before {
+        content: "";
+        display: none;
+      }
+      .strip-head {
+        color: var(--heading);
+        font-size: 1.15rem;
+      }
+      .strip-sub {
+        color: var(--muted);
+      }
+      .shot {
+        border: 4px solid var(--photo-mat);
+        outline: 1px solid var(--frame-line);
+      }
+      .strip-foot {
+        color: var(--heading);
+      }
+      .strip-date {
+        color: var(--muted);
+      }
+      .strip.theme-ivory {
+        --paper: #fffdf8;
+        --frame-line: #e7ddcf;
+        --photo-mat: #f7f1e8;
+        --heading: #52624f;
+        --muted: #988b7b;
+      }
+      .strip.theme-pine {
+        --paper: #214b3b;
+        --frame-line: #c6aa70;
+        --photo-mat: #f0eadc;
+        --heading: #fff8e9;
+        --muted: #e2d5b8;
+        background-image:
+          radial-gradient(circle at 8px 8px, #ffffff35 1.5px, transparent 2px),
+          radial-gradient(circle at 22px 22px, #ffffff24 1px, transparent 1.5px);
+        background-size: 30px 30px;
+      }
+      .strip.theme-berry {
+        --paper: #8f3543;
+        --frame-line: #e7c9a1;
+        --photo-mat: #fff3e8;
+        --heading: #fff8ed;
+        --muted: #f0d8c9;
+        background-image: repeating-linear-gradient(
+          135deg,
+          #ffffff0c 0 8px,
+          transparent 8px 18px
+        );
+      }
+      .strip.theme-midnight {
+        --paper: #263c59;
+        --frame-line: #d7c28d;
+        --photo-mat: #f3eee5;
+        --heading: #fff9e9;
+        --muted: #d9d0bb;
+        background-image:
+          radial-gradient(
+            circle at 12px 12px,
+            #f7e7bd70 1px,
+            transparent 1.8px
+          ),
+          radial-gradient(circle at 28px 26px, #ffffff45 1px, transparent 1.8px);
+        background-size: 38px 38px;
+      }
+      .strip.theme-ginger {
+        --paper: #b8794e;
+        --frame-line: #f0d5a9;
+        --photo-mat: #fff3df;
+        --heading: #fff8e9;
+        --muted: #f7dfbf;
+        background-image: radial-gradient(
+          circle at 7px 7px,
+          #fff3df50 1.3px,
+          transparent 1.8px
+        );
+        background-size: 18px 18px;
+      }
+      @media (max-width: 800px) {
+        .settings {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+
+      .empty-preview {
+        text-align: center;
+        color: #8c7f70;
+      }
+      .empty-preview .star {
+        font-size: 2rem;
+      }
+      .thumbs {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 7px;
+        margin-top: 12px;
+      }
+      .thumb {
+        aspect-ratio: 4/3;
+        background: #f0e6d8;
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .status {
+        font-size: 0.76rem;
+        color: #8a7d6f;
+        margin-top: 10px;
+        min-height: 18px;
+      }
+      .bottom-actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 14px;
+      }
+      .bottom-actions button {
+        flex: 1;
+      }
+      footer {
+        text-align: center;
+        color: #9b8c7b;
+        font-size: 0.72rem;
+        margin-top: 28px;
+      }
+      .decor {
+        color: var(--gold);
+      }
+      @media (max-width: 800px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+        header {
+          padding: 18px 5vw;
+        }
+        .panel {
+          padding: 15px;
+        }
+        .preview {
+          min-height: 280px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">HOLLY <span>✦</span> JOLLY BOOTH</div>
+      <div class="pill">✧ A little Christmas magic ✧</div>
+    </header>
+    <main>
+      <section class="hero">
+        <div class="eyebrow">Merry moments • 2026</div>
+        <h1>
+          Say cheese &<br /><span style="color: var(--red)">be merry.</span>
+        </h1>
+        <p>
+          Your own little Christmas photobooth. Make a memory, one snap at a
+          time.
+        </p>
+      </section>
+      <section class="layout">
+        <div class="panel">
+          <div class="panel-title">
+            <h2>① The camera</h2>
+            <span class="decor">✦ ❄ ✦</span>
+          </div>
+          <div class="camera-wrap">
+            <video id="video" autoplay playsinline></video>
+            <div class="camera-placeholder" id="placeholder">
+              <div class="big">🎄</div>
+              <strong>Ready for your close-up?</strong>
+              <p>Allow camera access to start your Christmas photo session.</p>
+            </div>
+            <div id="countdown"></div>
+          </div>
+          <div class="camera-actions">
+            <button class="primary" id="startBtn">Enable camera</button>
+            <button class="secondary" id="captureBtn" disabled>
+              ✦ Take photos
+            </button>
+          </div>
+          <div class="settings">
+            <div class="setting">
+              <label for="filter">PHOTO FILTER</label
+              ><select id="filter">
+                <option value="none">Original</option>
+                <option value="warm">Cozy warm</option>
+                <option value="mono">Classic B&W</option>
+                <option value="vintage">Vintage</option>
+                <option value="bright">Snow glow</option>
+              </select>
+            </div>
+            <div class="setting">
+              <label for="frame">PHOTO STRIP</label
+              ><select id="frame">
+                <option value="classic">Classic 4 shots</option>
+                <option value="three">Three moments</option>
+              </select>
+            </div>
+            <div class="setting">
+              <label for="borderStyle">KEEPSAKE BORDER</label
+              ><select id="borderStyle">
+                <option value="pine">Evergreen snowfall</option>
+                <option value="berry">Cranberry ribbon</option>
+                <option value="midnight">Midnight stars</option>
+                <option value="ginger">Gingerbread trim</option>
+              </select>
+            </div>
+          </div>
+          <div class="status" id="status">
+            Tip: Find good lighting and get your best holiday pose ready.
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">
+            <h2>② Your keepsake</h2>
+            <span class="decor">❄</span>
+          </div>
+          <div class="preview" id="preview">
+            <div class="empty-preview">
+              <div class="star">✧ 🎁 ✧</div>
+              <strong>Your photo strip will appear here</strong>
+              <p style="font-size: 0.78rem">
+                Take your first set of photos to fill it up.
+              </p>
+            </div>
+          </div>
+          <div class="thumbs" id="thumbs">
+            <div class="thumb"></div>
+            <div class="thumb"></div>
+            <div class="thumb"></div>
+            <div class="thumb"></div>
+          </div>
+          <div class="bottom-actions">
+            <button class="secondary" id="retakeBtn" disabled>↻ Retake</button>
+            <button class="primary" id="downloadBtn" disabled>
+              ↓ Download strip
+            </button>
+          </div>
+        </div>
+      </section>
+      <footer>
+        MADE WITH <span style="color: var(--red)">♥</span> & A LITTLE HOLIDAY
+        MAGIC
+      </footer>
+    </main>
+    <canvas id="canvas" hidden></canvas>
+    <script>
+      const video = document.getElementById("video"),
+        canvas = document.getElementById("canvas"),
+        ctx = canvas.getContext("2d");
+      const startBtn = document.getElementById("startBtn"),
+        captureBtn = document.getElementById("captureBtn"),
+        countdown = document.getElementById("countdown");
+      const placeholder = document.getElementById("placeholder"),
+        statusEl = document.getElementById("status");
+      const preview = document.getElementById("preview"),
+        thumbs = document.getElementById("thumbs");
+      let stream = null,
+        photos = [],
+        busy = false;
+      const shotCount = () =>
+        document.getElementById("frame").value === "three" ? 3 : 4;
+      function filterCSS() {
+        const f = document.getElementById("filter").value;
+        return {
+          none: "none",
+          warm: "sepia(.18) saturate(1.18) brightness(1.04)",
+          mono: "grayscale(1) contrast(1.08)",
+          vintage: "sepia(.38) contrast(.92) saturate(.82)",
+          bright: "brightness(1.16) saturate(.88) contrast(.94)",
+        }[f];
+      }
+      async function startCamera() {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: "user",
+              width: { ideal: 1280 },
+              height: { ideal: 960 },
+            },
+            audio: false,
+          });
+          video.srcObject = stream;
+          video.style.display = "block";
+          placeholder.style.display = "none";
+          startBtn.textContent = "Camera ready ✓";
+          captureBtn.disabled = false;
+          statusEl.textContent =
+            "Camera is ready! Choose a filter, then take your photos.";
+        } catch (e) {
+          statusEl.textContent =
+            "Camera access was blocked. Allow camera permission in your browser and try again.";
+        }
+      }
+      function drawPhoto() {
+        const w = video.videoWidth || 640,
+          h = video.videoHeight || 480;
+        canvas.width = w;
+        canvas.height = h;
+        ctx.save();
+        ctx.translate(w, 0);
+        ctx.scale(-1, 1);
+        ctx.filter = filterCSS();
+        ctx.drawImage(video, 0, 0, w, h);
+        ctx.restore();
+        ctx.filter = "none";
+        return canvas.toDataURL("image/jpeg", 0.92);
+      }
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      async function takePhotos() {
+        if (busy || !stream) return;
+        busy = true;
+        photos = [];
+        captureBtn.disabled = true;
+        startBtn.disabled = true;
+        const total = shotCount();
+        for (let i = 0; i < total; i++) {
+          for (let n = 3; n > 0; n--) {
+            countdown.style.display = "grid";
+            countdown.textContent = n;
+            await wait(750);
+          }
+          countdown.textContent = "✦";
+          await wait(220);
+          countdown.style.display = "none";
+          photos.push(drawPhoto());
+          renderStrip();
+          statusEl.textContent = `Captured ${i + 1} of ${total} — looking merry!`;
+          await wait(500);
+        }
+        busy = false;
+        captureBtn.disabled = false;
+        startBtn.disabled = false;
+        statusEl.textContent =
+          "Your Christmas memories are ready. Download your strip!";
+        document.getElementById("downloadBtn").disabled = false;
+        document.getElementById("retakeBtn").disabled = false;
+      }
+      function renderStrip() {
+        const total = shotCount();
+        const photoHTML = Array.from({ length: total }, (_, i) =>
+          photos[i]
+            ? `<div class="shot"><img src="${photos[i]}" alt="Photobooth photo ${i + 1}"></div>`
+            : `<div class="shot empty">✧ photo ${i + 1} ✧</div>`,
+        ).join("");
+        const borderStyle = document.getElementById("borderStyle").value;
+        preview.innerHTML = `<div class="strip theme-${borderStyle}"><div class="strip-head">Merry & Bright</div><div class="strip-sub">A Christmas to remember</div><div class="strip-photos">${photoHTML}</div><div class="strip-foot">HOLLY JOLLY BOOTH</div><div class="strip-date">DECEMBER • 2026</div></div>`;
+        thumbs.innerHTML = Array.from(
+          { length: 4 },
+          (_, i) =>
+            `<div class="thumb">${photos[i] ? `<img src="${photos[i]}" alt="Photo ${i + 1}">` : ""}</div>`,
+        ).join("");
+      }
+      function reset() {
+        photos = [];
+        renderStrip();
+        preview.innerHTML =
+          '<div class="empty-preview"><div class="star">✧ 🎁 ✧</div><strong>Your photo strip will appear here</strong><p style="font-size:.78rem">Take your first set of photos to fill it up.</p></div>';
+        thumbs.innerHTML =
+          '<div class="thumb"></div><div class="thumb"></div><div class="thumb"></div><div class="thumb"></div>';
+        document.getElementById("downloadBtn").disabled = true;
+        document.getElementById("retakeBtn").disabled = true;
+        statusEl.textContent = "Ready for another round of holiday poses!";
+      }
+      async function downloadStrip() {
+        if (!photos.length) return;
+        const themes = {
+          pine: {
+            outer: "#214b3b",
+            line: "#c6aa70",
+            mat: "#f0eadc",
+            heading: "#fff8e9",
+            muted: "#e2d5b8",
+            pattern: "dots",
+          },
+          berry: {
+            outer: "#8f3543",
+            line: "#e7c9a1",
+            mat: "#fff3e8",
+            heading: "#fff8ed",
+            muted: "#f0d8c9",
+            pattern: "diagonal",
+          },
+          midnight: {
+            outer: "#263c59",
+            line: "#d7c28d",
+            mat: "#f3eee5",
+            heading: "#fff9e9",
+            muted: "#d9d0bb",
+            pattern: "stars",
+          },
+          ginger: {
+            outer: "#b8794e",
+            line: "#f0d5a9",
+            mat: "#fff3df",
+            heading: "#fff8e9",
+            muted: "#f7dfbf",
+            pattern: "ginger",
+          },
+        };
+        const theme =
+          themes[document.getElementById("borderStyle").value] || themes.pine;
+        const total = photos.length,
+          width = 900,
+          margin = 62,
+          photoW = width - 2 * margin,
+          photoH = photoW * 0.68,
+          gap = 24;
+        const top = 235,
+          bottom = 165,
+          height = top + total * photoH + (total - 1) * gap + bottom;
+        const out = document.createElement("canvas");
+        out.width = width;
+        out.height = height;
+        const c = out.getContext("2d");
+
+        // Festive colored border with a restrained repeating pattern.
+        c.fillStyle = theme.outer;
+        c.fillRect(0, 0, width, height);
+        c.save();
+        c.beginPath();
+        c.rect(0, 0, width, height);
+        c.clip();
+        if (theme.pattern === "dots" || theme.pattern === "ginger") {
+          c.fillStyle = theme.pattern === "dots" ? "#ffffff25" : "#fff3df55";
+          for (let y = 16; y < height; y += 34)
+            for (let x = 16; x < width; x += 34) {
+              c.beginPath();
+              c.arc(x, y, 2.3, 0, Math.PI * 2);
+              c.fill();
+            }
+        } else if (theme.pattern === "diagonal") {
+          c.strokeStyle = "#ffffff20";
+          c.lineWidth = 9;
+          for (let x = -height; x < width; x += 42) {
+            c.beginPath();
+            c.moveTo(x, 0);
+            c.lineTo(x + height, height);
+            c.stroke();
+          }
+        } else {
+          c.fillStyle = "#f7e7bd85";
+          for (let y = 18; y < height; y += 58)
+            for (let x = 18; x < width; x += 58) {
+              c.beginPath();
+              c.arc(x, y, 2.4, 0, Math.PI * 2);
+              c.fill();
+              c.beginPath();
+              c.arc(x + 15, y + 17, 1.4, 0, Math.PI * 2);
+              c.fill();
+            }
+        }
+        c.restore();
+        c.strokeStyle = theme.line;
+        c.lineWidth = 5;
+        c.strokeRect(24, 24, width - 48, height - 48);
+        c.textAlign = "center";
+        c.fillStyle = theme.heading;
+        c.font = "bold 58px Georgia";
+        c.fillText("Merry & Bright", width / 2, 112);
+        c.fillStyle = theme.muted;
+        c.font = "19px Arial";
+        c.fillText("A CHRISTMAS TO REMEMBER  •  2026", width / 2, 153);
+        c.fillStyle = theme.line;
+        c.fillRect(width / 2 - 52, 177, 104, 2);
+
+        for (let i = 0; i < total; i++) {
+          const img = new Image();
+          img.src = photos[i];
+          await new Promise((resolve) => {
+            img.onload = resolve;
+            img.onerror = resolve;
+          });
+          const y = top + i * (photoH + gap);
+          c.fillStyle = theme.mat;
+          c.fillRect(margin - 8, y - 8, photoW + 16, photoH + 16);
+          if (img.complete && img.naturalWidth) {
+            const ratio = Math.max(photoW / img.width, photoH / img.height);
+            const sw = photoW / ratio,
+              sh = photoH / ratio;
+            c.save();
+            c.beginPath();
+            c.rect(margin, y, photoW, photoH);
+            c.clip();
+            c.drawImage(img, (width - sw) / 2, y + (photoH - sh) / 2, sw, sh);
+            c.restore();
+          }
+          c.strokeStyle = theme.line;
+          c.lineWidth = 2;
+          c.strokeRect(margin, y, photoW, photoH);
+        }
+        const footerY = top + total * photoH + (total - 1) * gap + 68;
+        c.fillStyle = theme.heading;
+        c.font = "bold 23px Arial";
+        c.fillText("HOLLY JOLLY BOOTH", width / 2, footerY);
+        c.fillStyle = theme.muted;
+        c.font = "16px Arial";
+        c.fillText(
+          "CAPTURE THE MAGIC • KEEP THE MEMORY",
+          width / 2,
+          footerY + 34,
+        );
+
+        const a = document.createElement("a");
+        a.download = "holly-jolly-christmas-keepsake.png";
+        a.href = out.toDataURL("image/png");
+        a.click();
+      }
+      startBtn.addEventListener("click", startCamera);
+      captureBtn.addEventListener("click", takePhotos);
+      document.getElementById("retakeBtn").addEventListener("click", reset);
+      document
+        .getElementById("downloadBtn")
+        .addEventListener("click", downloadStrip);
+      document.getElementById("frame").addEventListener("change", () => {
+        if (!photos.length) return;
+        reset();
+      });
+      document.getElementById("filter").addEventListener("change", () => {
+        statusEl.textContent =
+          "Filter updated — your next shots will use this look.";
+      });
+      document
+        .getElementById("borderStyle")
+        .addEventListener("change", renderStrip);
+      window.addEventListener("beforeunload", () =>
+        stream?.getTracks().forEach((t) => t.stop()),
+      );
+      renderStrip();
+    </script>
+  </body>
+</html>
