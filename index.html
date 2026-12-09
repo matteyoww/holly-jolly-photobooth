@@ -887,30 +887,55 @@
           footerY + 34,
         );
 
-        // Create a PNG and provide a visible, user-clickable download link.
-        // Some browsers block automatic downloads after asynchronous canvas export,
-        // so the visible link is the reliable fallback (and works in Chrome).
-        out.toBlob((blob) => {
-          if (!blob) {
-            statusEl.textContent = "Could not create the keepsake. Please try again.";
-            return;
+        // Export the keepsake as a PNG. On phones, use the native share sheet:
+        // Android users can save/share the file; iPhone users can choose "Save Image".
+        const blob = await new Promise((resolve) => out.toBlob(resolve, "image/png"));
+        if (!blob) {
+          statusEl.textContent = "Could not create the keepsake. Please try again.";
+          return;
+        }
+
+        const fileName = "holly-jolly-christmas-keepsake.png";
+        const file = new File([blob], fileName, { type: "image/png" });
+        const url = URL.createObjectURL(blob);
+
+        // Keep a direct fallback link available in browsers without file sharing.
+        statusEl.textContent = "";
+        const message = document.createElement("p");
+        message.textContent = /iPhone|iPad|iPod/i.test(navigator.userAgent)
+          ? 'If the share menu opens, choose “Save Image”. Otherwise tap “Open keepsake” and press/hold the image to save it.'
+          : 'If the share menu does not open, tap “Download keepsake” below.';
+        statusEl.appendChild(message);
+
+        const link = document.createElement("a");
+        link.className = "download-link";
+        link.href = url;
+        link.download = fileName;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = /iPhone|iPad|iPod/i.test(navigator.userAgent)
+          ? "↗ Open keepsake"
+          : "↓ Download keepsake";
+        link.setAttribute("aria-label", "Open or download Christmas keepsake PNG");
+        statusEl.appendChild(link);
+
+        // Share must be attempted while this action still has the user's gesture.
+        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: "My Holly Jolly Keepsake",
+              text: "My Christmas photobooth keepsake"
+            });
+            statusEl.firstChild.textContent = "Keepsake shared! You can also use the link below.";
+          } catch (error) {
+            // A dismissed share sheet is not an export failure; keep the fallback link.
+            if (error.name !== "AbortError") {
+              statusEl.firstChild.textContent = "Your keepsake is ready. Use the link below to save it.";
+            }
           }
-
-          const fileName = "holly-jolly-christmas-keepsake.png";
-          const url = URL.createObjectURL(blob);
-          statusEl.innerHTML = "Your keepsake is ready! If it didn't download automatically, tap below:";
-
-          const link = document.createElement("a");
-          link.className = "download-link";
-          link.href = url;
-          link.download = fileName;
-          link.textContent = "↓ Download your keepsake";
-          link.setAttribute("aria-label", "Download Christmas keepsake PNG");
-          statusEl.appendChild(document.createElement("br"));
-          statusEl.appendChild(link);
-
-          // Try an automatic download; the visible link remains available if Chrome
-          // or a mobile browser blocks this programmatic click.
+        } else {
+          // Desktop and unsupported browsers: attempt a regular file download.
           const autoLink = document.createElement("a");
           autoLink.href = url;
           autoLink.download = fileName;
@@ -918,10 +943,10 @@
           document.body.appendChild(autoLink);
           autoLink.click();
           autoLink.remove();
+        }
 
-          // Keep the URL alive long enough for the user to tap the fallback link.
-          setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
-        }, "image/png");
+        // Keep the object URL alive while the user may still tap the fallback link.
+        setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
       }
       startBtn.addEventListener("click", startCamera);
       captureBtn.addEventListener("click", takePhotos);
