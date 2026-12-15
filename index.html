@@ -489,29 +489,31 @@
         z-index: 4;
       }
       .strip .pbb-header {
-        height: 88px;
+        height: 104px;
         position: relative;
         margin: -4px -2px 10px;
         overflow: hidden;
       }
+      .strip .pbb-header:before {
+        content: "";
+        position: absolute;
+        inset: 0 3% 0;
+        z-index: 2;
+        pointer-events: none;
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 120'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff4b5'/%3E%3Cstop offset='.38' stop-color='%23f6cf55'/%3E%3Cstop offset='1' stop-color='%23bd8121'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M12 112 L150 7 L288 112' fill='none' stroke='%236f4214' stroke-width='13' stroke-linecap='round' stroke-linejoin='round' opacity='.55'/%3E%3Cpath d='M12 108 L150 5 L288 108' fill='none' stroke='url(%23g)' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M22 108 L150 15 L278 108' fill='none' stroke='%23fff4c5' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' opacity='.9'/%3E%3Ccircle cx='12' cy='108' r='4' fill='%23fff0a4'/%3E%3Ccircle cx='288' cy='108' r='4' fill='%23fff0a4'/%3E%3Ccircle cx='150' cy='5' r='4' fill='%23fff6cf' stroke='%23c38b2e' stroke-width='1.5'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+        filter: drop-shadow(0 5px 5px #0009) drop-shadow(0 0 5px #f4c85a88);
+      }
       .strip .pbb-header .pbb-logo {
         position: absolute;
         z-index: 4;
-        width: 94px;
-        height: 49px;
+        width: 88px;
+        height: 50px;
         object-fit: contain;
         left: 50%;
-        bottom: 1px;
-        transform: translateX(-50%);
+        top: 65%;
+        bottom: auto;
+        transform: translate(-50%, -50%);
         margin: 0;
-      }
-      .strip .pbb-header .pbb-logo {
-        width: 104px;
-        height: 58px;
-        object-fit: contain;
-        left: 50%;
-        bottom: 0;
-        transform: translateX(-50%);
       }
       .strip .pbb-footer {
         display: flex;
@@ -1362,6 +1364,61 @@
         c.textAlign = "center";
         const isPbbTheme = theme.pattern.startsWith("pbb-");
         if (isPbbTheme) {
+          // Gold roof outline above and around the PBB emblem.
+          c.save();
+          c.lineJoin = "round";
+          c.lineCap = "round";
+
+          // Main roof outline: layered metallic gold with a soft shadow.
+          c.shadowColor = "rgba(0,0,0,.58)";
+          c.shadowBlur = 13;
+          c.shadowOffsetY = 5;
+          c.strokeStyle = "#7b4b19";
+          c.lineWidth = 18;
+          c.beginPath();
+          c.moveTo(36, 220);
+          c.lineTo(width / 2, 22);
+          c.lineTo(width - 36, 220);
+          c.stroke();
+
+          c.shadowColor = "transparent";
+          c.shadowBlur = 0;
+          c.shadowOffsetY = 0;
+          const gold = c.createLinearGradient(0, 22, 0, 220);
+          gold.addColorStop(0, "#fff3b0");
+          gold.addColorStop(.38, "#f6cf55");
+          gold.addColorStop(1, "#bd8121");
+          c.strokeStyle = gold;
+          c.shadowColor = "rgba(255, 204, 76, .48)";
+          c.shadowBlur = 9;
+          c.shadowOffsetY = 1;
+          c.lineWidth = 12;
+          c.lineJoin = "round";
+          c.lineCap = "round";
+          c.stroke();
+
+          // Fine inner highlight gives the roof a polished, dimensional edge.
+          c.strokeStyle = "rgba(255,247,204,.95)";
+          c.lineWidth = 2;
+          c.beginPath();
+          c.moveTo(47, 214);
+          c.lineTo(width / 2, 34);
+          c.lineTo(width - 47, 214);
+          c.stroke();
+
+          // Small gold finials at the roof peak and both eaves.
+          c.fillStyle = "#fff0a4";
+          [[width / 2, 22], [36, 220], [width - 36, 220]].forEach(([x, y]) => {
+            c.beginPath();
+            c.arc(x, y, 5, 0, Math.PI * 2);
+            c.fill();
+            c.strokeStyle = "#bd8121";
+            c.lineWidth = 1.5;
+            c.stroke();
+          });
+
+          c.restore();
+
           const logo = new Image();
           logo.src = document.querySelector(".pbb-logo")?.src || "";
           if (logo.src) {
@@ -1371,22 +1428,22 @@
               logo.onerror = resolve;
             });
             if (logo.naturalWidth) {
-              // Scale the downloaded emblem to match its relative size in the preview.
-              // The preview logo is about 48% of the inner strip width.
-              const logoMaxW = photoW * 0.48;
-              const logoMaxH = top * 0.82;
+              // Keep the PBB logo proportional and centered within the roof.
+              const logoMaxW = 170;
+              const logoMaxH = 82;
               const logoScale = Math.min(
                 logoMaxW / logo.naturalWidth,
-                logoMaxH / logo.naturalHeight,
+                logoMaxH / logo.naturalHeight
               );
               const logoW = logo.naturalWidth * logoScale;
               const logoH = logo.naturalHeight * logoScale;
+              const roofLogoCenterY = 156;
               c.drawImage(
                 logo,
                 (width - logoW) / 2,
-                (top - logoH) / 2,
+                roofLogoCenterY - logoH / 2,
                 logoW,
-                logoH,
+                logoH
               );
             }
           }
