@@ -1233,7 +1233,19 @@
               logo.onload = resolve;
               logo.onerror = resolve;
             });
-            if (logo.naturalWidth) c.drawImage(logo, width / 2 - 78, 34, 156, 76);
+            if (logo.naturalWidth) {
+              // Scale the downloaded emblem to match its relative size in the preview.
+              // The preview logo is about 48% of the inner strip width.
+              const logoMaxW = photoW * 0.48;
+              const logoMaxH = top * 0.82;
+              const logoScale = Math.min(
+                logoMaxW / logo.naturalWidth,
+                logoMaxH / logo.naturalHeight
+              );
+              const logoW = logo.naturalWidth * logoScale;
+              const logoH = logo.naturalHeight * logoScale;
+              c.drawImage(logo, (width - logoW) / 2, (top - logoH) / 2, logoW, logoH);
+            }
           }
         } else {
           c.fillStyle = theme.heading;
