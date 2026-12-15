@@ -1002,7 +1002,7 @@
         ctx.drawImage(video, 0, 0, w, h);
         ctx.restore();
         ctx.filter = "none";
-        return canvas.toDataURL("image/jpeg", 0.92);
+        return canvas.toDataURL("image/jpeg", 0.98);
       }
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -1150,7 +1150,8 @@
           width = 900,
           margin = 62,
           photoW = width - 2 * margin,
-          photoH = photoW * 0.68,
+          // Match the preview's .shot aspect-ratio: 4 / 3 exactly.
+          photoH = photoW * 0.75,
           gap = 24;
         const top = 235,
           bottom = 165,
@@ -1255,15 +1256,29 @@
           const y = top + i * (photoH + gap);
           c.fillStyle = theme.mat;
           c.fillRect(margin - 8, y - 8, photoW + 16, photoH + 16);
-          if (img.complete && img.naturalWidth) {
-            const ratio = Math.max(photoW / img.width, photoH / img.height);
-            const sw = photoW / ratio,
-              sh = photoH / ratio;
+          if (img.complete && img.naturalWidth && img.naturalHeight) {
+            // Same centered object-fit: cover behavior as the browser preview.
+            const sourceRatio = img.naturalWidth / img.naturalHeight;
+            const targetRatio = photoW / photoH;
+            let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+
+            if (sourceRatio > targetRatio) {
+              sw = img.naturalHeight * targetRatio;
+              sx = (img.naturalWidth - sw) / 2;
+            } else if (sourceRatio < targetRatio) {
+              sh = img.naturalWidth / targetRatio;
+              sy = (img.naturalHeight - sh) / 2;
+            }
+
             c.save();
             c.beginPath();
             c.rect(margin, y, photoW, photoH);
             c.clip();
-            c.drawImage(img, (width - sw) / 2, y + (photoH - sh) / 2, sw, sh);
+            c.drawImage(
+              img,
+              sx, sy, sw, sh,
+              margin, y, photoW, photoH
+            );
             c.restore();
           }
           c.strokeStyle = theme.line;
