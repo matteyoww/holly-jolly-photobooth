@@ -849,7 +849,7 @@
         }
       }
     </style>
-      <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+      <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.min.js"></script>
   </head>
   <body>
     <header>
@@ -1227,12 +1227,12 @@
         downloadBtn.textContent = "Preparing download…";
 
         try {
-          // Wait for the exact preview assets (photos, embedded PBB logo, and fonts).
           if (document.fonts && document.fonts.ready) {
             await document.fonts.ready;
           }
-          const images = Array.from(strip.querySelectorAll("img"));
-          await Promise.all(images.map((img) => {
+
+          // Wait for every preview photo and the embedded PBB logo to finish loading.
+          await Promise.all(Array.from(strip.querySelectorAll("img")).map((img) => {
             if (img.complete && img.naturalWidth > 0) return Promise.resolve();
             return new Promise((resolve) => {
               img.addEventListener("load", resolve, { once: true });
@@ -1240,32 +1240,24 @@
             });
           }));
 
-          if (typeof window.html2canvas !== "function") {
-            throw new Error("The preview export library did not load. Check your internet connection and try again.");
+          if (!window.htmlToImage || typeof window.htmlToImage.toPng !== "function") {
+            throw new Error("The preview export library did not load. Refresh the page and try again.");
           }
 
-          // Capture the real .strip DOM node. This preserves its live CSS geometry,
-          // background patterns, pseudo-elements, roof, logo, photo slots, and footer.
-          const canvas = await window.html2canvas(strip, {
-            scale: 3,
-            backgroundColor: null,
-            useCORS: true,
-            allowTaint: false,
-            logging: false,
-            imageTimeout: 15000,
-            onclone: (clonedDocument) => {
-              const clonedStrip = clonedDocument.querySelector(".preview .strip");
-              if (clonedStrip) {
-                clonedStrip.style.transform = "none";
-                clonedStrip.style.margin = "0";
-                clonedStrip.style.boxShadow = "none";
-              }
-            }
+          // html-to-image serializes the real DOM node and its computed CSS into SVG.
+          // This preserves CSS gradients/patterns, pseudo-elements, data-URI roof art,
+          // the logo, borders, rounded corners, photo crops, and footer as displayed.
+          const dataUrl = await window.htmlToImage.toPng(strip, {
+            pixelRatio: 3,
+            cacheBust: true,
+            backgroundColor: getComputedStyle(strip).backgroundColor || "#641522",
+            skipAutoScale: false,
+            filter: (node) => !(node instanceof HTMLElement && node.dataset && node.dataset.exportIgnore === "true")
           });
 
           const link = document.createElement("a");
           link.download = "pbb-photobooth-strip.png";
-          link.href = canvas.toDataURL("image/png");
+          link.href = dataUrl;
           document.body.appendChild(link);
           link.click();
           link.remove();
