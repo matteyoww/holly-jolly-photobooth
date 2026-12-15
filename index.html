@@ -1278,7 +1278,7 @@
         };
         const theme =
           themes[document.getElementById("borderStyle").value] || themes.pine;
-        const total = photos.length,
+        const total = Math.min(shotCount(), photos.length),
           width = 900,
           margin = 62,
           photoW = width - 2 * margin,
@@ -1532,8 +1532,22 @@
         .getElementById("downloadBtn")
         .addEventListener("click", downloadStrip);
       document.getElementById("frame").addEventListener("change", () => {
-        if (!photos.length) return;
-        reset();
+        // Update the strip immediately when switching between 3 and 4 photos.
+        // Keep already captured photos; render placeholders for any missing shots.
+        renderStrip();
+
+        const required = shotCount();
+        const hasCompleteSet = photos.length >= required;
+        document.getElementById("downloadBtn").disabled = !hasCompleteSet;
+        document.getElementById("retakeBtn").disabled = photos.length === 0;
+
+        if (!photos.length) {
+          statusEl.textContent = `Strip layout changed to ${required} photos.`;
+        } else if (hasCompleteSet) {
+          statusEl.textContent = `Strip updated to ${required} photos. Your photos are ready to download.`;
+        } else {
+          statusEl.textContent = `Strip updated to ${required} photos. Take a new set to fill all ${required} spaces before downloading.`;
+        }
       });
       document.getElementById("filter").addEventListener("change", () => {
         applyLiveFilter();
