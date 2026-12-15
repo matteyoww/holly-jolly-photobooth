@@ -1278,15 +1278,17 @@
         };
         const theme =
           themes[document.getElementById("borderStyle").value] || themes.pine;
-        const total = Math.min(shotCount(), photos.length),
-          width = 900,
-          margin = 62,
+        const total = shotCount(),
+          // The preview is a narrow keepsake strip, not a wide poster.
+          // Keep the export canvas at the same portrait proportion.
+          width = 600,
+          margin = 36,
           photoW = width - 2 * margin,
           // Match the preview's .shot aspect-ratio: 4 / 3 exactly.
           photoH = photoW * 0.75,
-          gap = 24;
-        const top = 235,
-          bottom = 165,
+          gap = 18;
+        const top = 258,
+          bottom = 104,
           height = top + total * photoH + (total - 1) * gap + bottom;
         const out = document.createElement("canvas");
         out.width = width;
@@ -1308,10 +1310,12 @@
           c.fillStyle = "#1769aa";
           c.fillRect(width - 16, 0, 16, height);
           c.fillStyle = "#ffe6a2";
-          for (let x = 28; x < width - 20; x += 62) {
-            c.beginPath();
-            c.arc(x, 18, 5, 0, Math.PI * 2);
-            c.fill();
+          for (let y = 14; y < height - 10; y += 58) {
+            for (let x = 24; x < width - 18; x += 62) {
+              c.beginPath();
+              c.arc(x, y, 3.2, 0, Math.PI * 2);
+              c.fill();
+            }
           }
         } else if (theme.pattern === "pbb-gingham") {
           c.fillStyle = "#f6eee5";
@@ -1376,15 +1380,15 @@
           c.strokeStyle = "#7b4b19";
           c.lineWidth = 18;
           c.beginPath();
-          c.moveTo(36, 220);
-          c.lineTo(width / 2, 22);
-          c.lineTo(width - 36, 220);
+          c.moveTo(24, 246);
+          c.lineTo(width / 2, 16);
+          c.lineTo(width - 24, 246);
           c.stroke();
 
           c.shadowColor = "transparent";
           c.shadowBlur = 0;
           c.shadowOffsetY = 0;
-          const gold = c.createLinearGradient(0, 22, 0, 220);
+          const gold = c.createLinearGradient(0, 16, 0, 246);
           gold.addColorStop(0, "#fff3b0");
           gold.addColorStop(.38, "#f6cf55");
           gold.addColorStop(1, "#bd8121");
@@ -1401,14 +1405,14 @@
           c.strokeStyle = "rgba(255,247,204,.95)";
           c.lineWidth = 2;
           c.beginPath();
-          c.moveTo(47, 214);
-          c.lineTo(width / 2, 34);
-          c.lineTo(width - 47, 214);
+          c.moveTo(34, 240);
+          c.lineTo(width / 2, 29);
+          c.lineTo(width - 34, 240);
           c.stroke();
 
           // Small gold finials at the roof peak and both eaves.
           c.fillStyle = "#fff0a4";
-          [[width / 2, 22], [36, 220], [width - 36, 220]].forEach(([x, y]) => {
+          [[width / 2, 16], [24, 246], [width - 24, 246]].forEach(([x, y]) => {
             c.beginPath();
             c.arc(x, y, 5, 0, Math.PI * 2);
             c.fill();
@@ -1429,15 +1433,15 @@
             });
             if (logo.naturalWidth) {
               // Keep the PBB logo proportional and centered within the roof.
-              const logoMaxW = 170;
-              const logoMaxH = 82;
+              const logoMaxW = 116;
+              const logoMaxH = 56;
               const logoScale = Math.min(
                 logoMaxW / logo.naturalWidth,
                 logoMaxH / logo.naturalHeight
               );
               const logoW = logo.naturalWidth * logoScale;
               const logoH = logo.naturalHeight * logoScale;
-              const roofLogoCenterY = 156;
+              const roofLogoCenterY = 166;
               c.drawImage(
                 logo,
                 (width - logoW) / 2,
@@ -1460,11 +1464,13 @@
 
         for (let i = 0; i < total; i++) {
           const img = new Image();
-          img.src = photos[i];
-          await new Promise((resolve) => {
-            img.onload = resolve;
-            img.onerror = resolve;
-          });
+          img.src = photos[i] || "";
+          if (img.src) {
+            await new Promise((resolve) => {
+              img.onload = resolve;
+              img.onerror = resolve;
+            });
+          }
           const y = top + i * (photoH + gap);
           c.fillStyle = theme.mat;
           c.fillRect(margin - 8, y - 8, photoW + 16, photoH + 16);
@@ -1493,17 +1499,57 @@
             c.restore();
           }
           c.strokeStyle = theme.line;
-          c.lineWidth = 2;
+          c.lineWidth = 3;
           c.strokeRect(margin, y, photoW, photoH);
+
+          // Recreate the small theme-specific keepsake decorations from the preview.
+          if (theme.pattern === "pbb-navy" && i === 0) {
+            c.save();
+            c.fillStyle = "#f4bd32";
+            c.shadowColor = "#684400";
+            c.shadowBlur = 3;
+            c.font = "bold 30px Georgia";
+            c.textAlign = "right";
+            c.fillText("★", margin + photoW - 4, y + photoH - 2);
+            c.restore();
+          } else if (theme.pattern === "pbb-plaid" && i === 1) {
+            c.save();
+            c.fillStyle = "#f4bd32";
+            c.shadowColor = "#684400";
+            c.shadowBlur = 3;
+            c.font = "bold 30px Georgia";
+            c.textAlign = "right";
+            c.fillText("★", margin + photoW - 4, y + photoH - 2);
+            c.restore();
+          } else if (theme.pattern === "pbb-gingham" && (i === 0 || i === 2)) {
+            c.save();
+            c.translate(margin + 5, y + 5);
+            c.rotate(-0.55);
+            c.fillStyle = "#e8d1a4";
+            c.strokeStyle = "#c8ad7e";
+            c.lineWidth = 1;
+            c.fillRect(-13, -5, 34, 10);
+            c.strokeRect(-13, -5, 34, 10);
+            c.restore();
+          } else if (theme.pattern === "pbb-gingham" && i === 1) {
+            c.save();
+            c.fillStyle = "#27633a";
+            c.shadowColor = "#24452d";
+            c.shadowBlur = 2;
+            c.font = "bold 28px Georgia";
+            c.textAlign = "right";
+            c.fillText("✿", margin + photoW - 2, y + photoH - 1);
+            c.restore();
+          }
         }
         if (theme.pattern.startsWith("pbb-")) {
           c.textAlign = "center";
           c.fillStyle = theme.heading;
-          c.font = "bold 27px Arial";
-          c.fillText("PBB PHOTOBOOTH", width / 2, height - 88);
+          c.font = "bold 20px Arial";
+          c.fillText("PBB PHOTOBOOTH", width / 2, height - 56);
           c.fillStyle = theme.muted;
-          c.font = "19px Arial";
-          c.fillText("DECEMBER 2026", width / 2, height - 54);
+          c.font = "14px Arial";
+          c.fillText("DECEMBER 2026", width / 2, height - 32);
         } else {
           const footerY = top + total * photoH + (total - 1) * gap + 68;
           c.fillStyle = theme.heading;
