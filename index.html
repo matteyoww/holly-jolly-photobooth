@@ -1227,11 +1227,9 @@
         downloadBtn.textContent = "Preparing download…";
 
         try {
-          if (document.fonts && document.fonts.ready) {
-            await document.fonts.ready;
-          }
+          if (document.fonts && document.fonts.ready) await document.fonts.ready;
 
-          // Wait for every preview photo and the embedded PBB logo to finish loading.
+          // Wait for the exact photos and embedded logo used by the live preview.
           await Promise.all(Array.from(strip.querySelectorAll("img")).map((img) => {
             if (img.complete && img.naturalWidth > 0) return Promise.resolve();
             return new Promise((resolve) => {
@@ -1241,26 +1239,118 @@
           }));
 
           if (!window.htmlToImage || typeof window.htmlToImage.toPng !== "function") {
-            throw new Error("The preview export library did not load. Refresh the page and try again.");
+            throw new Error("The export library did not load. Refresh the page and try again.");
           }
 
-          // html-to-image serializes the real DOM node and its computed CSS into SVG.
-          // This preserves CSS gradients/patterns, pseudo-elements, data-URI roof art,
-          // the logo, borders, rounded corners, photo crops, and footer as displayed.
-          const dataUrl = await window.htmlToImage.toPng(strip, {
-            pixelRatio: 3,
-            cacheBust: true,
-            backgroundColor: getComputedStyle(strip).backgroundColor || "#641522",
-            skipAutoScale: false,
-            filter: (node) => !(node instanceof HTMLElement && node.dataset && node.dataset.exportIgnore === "true")
+          // Clone the exact preview at its displayed size; do not rebuild its layout.
+          const bounds = strip.getBoundingClientRect();
+          const clone = strip.cloneNode(true);
+          clone.style.setProperty("width", `${bounds.width}px`, "important");
+          clone.style.setProperty("height", `${bounds.height}px`, "important");
+          clone.style.setProperty("max-width", "none", "important");
+          clone.style.setProperty("transform", "none", "important");
+          clone.style.setProperty("margin", "0", "important");
+          clone.style.setProperty("box-shadow", getComputedStyle(strip).boxShadow, "important");
+
+          // Inline computed CSS on every node so CSS variables and theme backgrounds
+          // are resolved before the exporter serializes the clone.
+          const sourceNodes = [strip, ...strip.querySelectorAll("*")];
+          const cloneNodes = [clone, ...clone.querySelectorAll("*")];
+
+          const copyComputedStyle = (sourceNode, targetNode) => {
+            const computed = getComputedStyle(sourceNode);
+            for (let i = 0; i < computed.length; i++) {
+              const property = computed[i];
+              try {
+                targetNode.style.setProperty(
+                  property,
+                  computed.getPropertyValue(property),
+                  computed.getPropertyPriority(property)
+                );
+              } catch (_) {}
+            }
+          };
+
+          const decodeContent = (value) => {
+            if (!value || value === "none" || value === "normal" || value === '""' || value === "''") return "";
+            if ((value.startsWith('"') && value.endsWith('"')) ||
+                (value.startsWith("'") && value.endsWith("'"))) {
+              return value.slice(1, -1)
+                .replace(/\\A/g, "A")
+                .replace(/\\22/g, '"')
+                .replace(/\\27/g, "'")
+                .replace(/\\([0-9a-f]{1,6})\s?/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+                .replace(/\\(.)/g, "$1");
+            }
+            return "";
+          };
+
+          const materializePseudo = (sourceNode, targetNode, pseudo) => {
+            const style = getComputedStyle(sourceNode, pseudo);
+            const content = style.getPropertyValue("content");
+            if (!content || content === "none" || content === "normal") return;
+
+            const pseudoNode = document.createElement("span");
+            pseudoNode.setAttribute("aria-hidden", "true");
+            pseudoNode.dataset.exportPseudo = pseudo;
+            for (let i = 0; i < style.length; i++) {
+              const property = style[i];
+              try {
+                pseudoNode.style.setProperty(property, style.getPropertyValue(property));
+              } catch (_) {}
+            }
+            pseudoNode.textContent = decodeContent(content);
+            if (pseudo === "::before") targetNode.insertBefore(pseudoNode, targetNode.firstChild);
+            else targetNode.appendChild(pseudoNode);
+          };
+
+          sourceNodes.forEach((sourceNode, index) => {
+            const targetNode = cloneNodes[index];
+            if (!targetNode) return;
+            copyComputedStyle(sourceNode, targetNode);
+            materializePseudo(sourceNode, targetNode, "::before");
+            materializePseudo(sourceNode, targetNode, "::after");
           });
 
-          const link = document.createElement("a");
-          link.download = "pbb-photobooth-strip.png";
-          link.href = dataUrl;
-          document.body.appendChild(link);
-          link.click();
-          link.remove();
+          // Reassert the export root dimensions after copying its live computed styles.
+          clone.style.setProperty("width", `${bounds.width}px`, "important");
+          clone.style.setProperty("height", `${bounds.height}px`, "important");
+          clone.style.setProperty("transform", "none", "important");
+          clone.style.setProperty("margin", "0", "important");
+
+          const exportHost = document.createElement("div");
+          exportHost.style.cssText = [
+            "position:fixed",
+            "left:-100000px",
+            "top:0",
+            `width:${bounds.width}px`,
+            `height:${bounds.height}px`,
+            "overflow:hidden",
+            "z-index:-1",
+            "background:transparent"
+          ].join(";");
+          exportHost.appendChild(clone);
+          document.body.appendChild(exportHost);
+
+          try {
+            const dataUrl = await window.htmlToImage.toPng(clone, {
+              pixelRatio: 3,
+              cacheBust: false,
+              backgroundColor: getComputedStyle(strip).backgroundColor,
+              width: bounds.width,
+              height: bounds.height,
+              skipAutoScale: true
+            });
+
+            const link = document.createElement("a");
+            link.download = "pbb-photobooth-strip.png";
+            link.href = dataUrl;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+          } finally {
+            exportHost.remove();
+          }
         } catch (error) {
           console.error("Strip export failed:", error);
           statusEl.textContent = "Download failed. Please refresh the page and try again.";
