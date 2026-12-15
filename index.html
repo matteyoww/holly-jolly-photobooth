@@ -849,6 +849,7 @@
         }
       }
     </style>
+      <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   </head>
   <body>
     <header>
@@ -1217,366 +1218,65 @@
         statusEl.textContent = "Ready for another round of holiday poses!";
       }
       async function downloadStrip() {
-        if (!photos.length) return;
-        const themes = {
-          pine: {
-            outer: "#214b3b",
-            line: "#c6aa70",
-            mat: "#f0eadc",
-            heading: "#fff8e9",
-            muted: "#e2d5b8",
-            pattern: "dots",
-          },
-          berry: {
-            outer: "#8f3543",
-            line: "#e7c9a1",
-            mat: "#fff3e8",
-            heading: "#fff8ed",
-            muted: "#f0d8c9",
-            pattern: "diagonal",
-          },
-          midnight: {
-            outer: "#263c59",
-            line: "#d7c28d",
-            mat: "#f3eee5",
-            heading: "#fff9e9",
-            muted: "#d9d0bb",
-            pattern: "stars",
-          },
-          ginger: {
-            outer: "#b8794e",
-            line: "#f0d5a9",
-            mat: "#fff3df",
-            heading: "#fff8e9",
-            muted: "#f7dfbf",
-            pattern: "ginger",
-          },
-          "pbb-navy": {
-            outer: "#102044",
-            line: "#efbd39",
-            mat: "#fffaf0",
-            heading: "#ffffff",
-            muted: "#f8d36a",
-            pattern: "pbb-navy",
-          },
-          "pbb-gingham": {
-            outer: "#f6eee5",
-            line: "#9e1f2c",
-            mat: "#fffdf9",
-            heading: "#7d1723",
-            muted: "#8e2630",
-            pattern: "pbb-gingham",
-          },
-          "pbb-plaid": {
-            outer: "#641522",
-            line: "#efbd39",
-            mat: "#fffaf0",
-            heading: "#fff8e8",
-            muted: "#f8d36a",
-            pattern: "pbb-plaid",
-          },
-        };
-        const theme =
-          themes[document.getElementById("borderStyle").value] || themes.pine;
-        const total = shotCount(),
-          // Scale the actual preview geometry (245px content + 28px padding + 10px border).
-          scale = 2.12,
-          width = Math.round(283 * scale),
-          border = Math.round(5 * scale),
-          paddingX = Math.round(14 * scale),
-          paddingTop = Math.round(17 * scale),
-          paddingBottom = Math.round(19 * scale),
-          contentW = Math.round(245 * scale),
-          margin = border + paddingX,
-          photoW = contentW,
-          // Preview .shot uses aspect-ratio: 4 / 3.
-          photoH = photoW * 0.75,
-          gap = Math.round(8 * scale);
-        // Preview header is 104px tall with a 10px bottom margin.
-        const top = border + paddingTop + Math.round((104 + 10) * scale),
-          footerH = Math.round(42 * scale),
-          bottom = paddingBottom + footerH + border,
-          height = top + total * photoH + (total - 1) * gap + bottom;
-        const out = document.createElement("canvas");
-        out.width = width;
-        out.height = height;
-        const c = out.getContext("2d");
+        const strip = preview.querySelector(".strip");
+        if (!strip || !photos.length) return;
 
-        // Festive colored border with a restrained repeating pattern.
-        c.fillStyle = theme.outer;
-        c.fillRect(0, 0, width, height);
-        c.save();
-        c.beginPath();
-        c.rect(0, 0, width, height);
-        c.clip();
-        if (theme.pattern === "pbb-navy") {
-          c.fillStyle = "#102044";
-          c.fillRect(0, 0, width, height);
-          // Match the preview's small, evenly spaced warm-gold light dots.
-          c.fillStyle = "#fff2c9";
-          for (let y = 20; y < height; y += Math.round(30 * scale)) {
-            for (let x = 24; x < width; x += Math.round(36 * scale)) {
-              c.beginPath();
-              c.arc(x, y, 3.6, 0, Math.PI * 2);
-              c.fill();
-            }
+        const downloadBtn = document.getElementById("downloadBtn");
+        const originalLabel = downloadBtn.textContent;
+        downloadBtn.disabled = true;
+        downloadBtn.textContent = "Preparing download…";
+
+        try {
+          // Wait for the exact preview assets (photos, embedded PBB logo, and fonts).
+          if (document.fonts && document.fonts.ready) {
+            await document.fonts.ready;
           }
-        } else if (theme.pattern === "pbb-gingham") {
-          c.fillStyle = "#f6eee5";
-          c.fillRect(0, 0, width, height);
-          // Reproduce the preview's 7px-on / 7px-off red gingham grid.
-          c.fillStyle = "rgba(201,59,69,0.19)";
-          const cell = Math.round(14 * scale), stripe = Math.round(7 * scale);
-          for (let x = 0; x < width; x += cell) c.fillRect(x, 0, stripe, height);
-          for (let y = 0; y < height; y += cell) c.fillRect(0, y, width, stripe);
-        } else if (theme.pattern === "pbb-plaid") {
-          c.fillStyle = "#641522";
-          c.fillRect(0, 0, width, height);
-          const unit = Math.round(64 * scale);
-          // Broad translucent red plaid bands.
-          c.fillStyle = "rgba(217,74,85,0.31)";
-          for (let x = 0; x < width; x += unit) c.fillRect(x + Math.round(28 * scale), 0, Math.round(15 * scale), height);
-          for (let y = 0; y < height; y += unit) c.fillRect(0, y + Math.round(28 * scale), width, Math.round(15 * scale));
-          // Fine gold crossing threads.
-          c.fillStyle = "rgba(240,200,106,0.33)";
-          for (let x = 0; x < width; x += unit) c.fillRect(x + Math.round(62 * scale), 0, Math.max(2, Math.round(3 * scale)), height);
-          for (let y = 0; y < height; y += unit) c.fillRect(0, y + Math.round(62 * scale), width, Math.max(2, Math.round(3 * scale)));
-        } else if (theme.pattern === "dots" || theme.pattern === "ginger") {
-          c.fillStyle = theme.pattern === "dots" ? "#ffffff25" : "#fff3df55";
-          for (let y = 16; y < height; y += 34)
-            for (let x = 16; x < width; x += 34) {
-              c.beginPath();
-              c.arc(x, y, 2.3, 0, Math.PI * 2);
-              c.fill();
-            }
-        } else if (theme.pattern === "diagonal") {
-          c.strokeStyle = "#ffffff20";
-          c.lineWidth = 9;
-          for (let x = -height; x < width; x += 42) {
-            c.beginPath();
-            c.moveTo(x, 0);
-            c.lineTo(x + height, height);
-            c.stroke();
+          const images = Array.from(strip.querySelectorAll("img"));
+          await Promise.all(images.map((img) => {
+            if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+            return new Promise((resolve) => {
+              img.addEventListener("load", resolve, { once: true });
+              img.addEventListener("error", resolve, { once: true });
+            });
+          }));
+
+          if (typeof window.html2canvas !== "function") {
+            throw new Error("The preview export library did not load. Check your internet connection and try again.");
           }
-        } else {
-          c.fillStyle = "#f7e7bd85";
-          for (let y = 18; y < height; y += 58)
-            for (let x = 18; x < width; x += 58) {
-              c.beginPath();
-              c.arc(x, y, 2.4, 0, Math.PI * 2);
-              c.fill();
-              c.beginPath();
-              c.arc(x + 15, y + 17, 1.4, 0, Math.PI * 2);
-              c.fill();
+
+          // Capture the real .strip DOM node. This preserves its live CSS geometry,
+          // background patterns, pseudo-elements, roof, logo, photo slots, and footer.
+          const canvas = await window.html2canvas(strip, {
+            scale: 3,
+            backgroundColor: null,
+            useCORS: true,
+            allowTaint: false,
+            logging: false,
+            imageTimeout: 15000,
+            onclone: (clonedDocument) => {
+              const clonedStrip = clonedDocument.querySelector(".preview .strip");
+              if (clonedStrip) {
+                clonedStrip.style.transform = "none";
+                clonedStrip.style.margin = "0";
+                clonedStrip.style.boxShadow = "none";
+              }
             }
-        }
-        c.restore();
-        c.strokeStyle = theme.line;
-        c.lineWidth = border;
-        c.strokeRect(border / 2, border / 2, width - border, height - border);
-        c.textAlign = "center";
-        const isPbbTheme = theme.pattern.startsWith("pbb-");
-        if (isPbbTheme) {
-          // Gold roof outline above and around the PBB emblem.
-          c.save();
-          c.lineJoin = "round";
-          c.lineCap = "round";
-
-          // Main roof outline: layered metallic gold with a soft shadow.
-          c.shadowColor = "rgba(0,0,0,.58)";
-          c.shadowBlur = 13;
-          c.shadowOffsetY = 5;
-          c.strokeStyle = "#7b4b19";
-          c.lineWidth = 18;
-          c.beginPath();
-          c.moveTo(Math.round(12 * scale), Math.round(103 * scale));
-          c.lineTo(width / 2, Math.round(5 * scale));
-          c.lineTo(width - Math.round(12 * scale), Math.round(103 * scale));
-          c.stroke();
-
-          c.shadowColor = "transparent";
-          c.shadowBlur = 0;
-          c.shadowOffsetY = 0;
-          const gold = c.createLinearGradient(0, Math.round(5 * scale), 0, Math.round(103 * scale));
-          gold.addColorStop(0, "#fff3b0");
-          gold.addColorStop(.38, "#f6cf55");
-          gold.addColorStop(1, "#bd8121");
-          c.strokeStyle = gold;
-          c.shadowColor = "rgba(255, 204, 76, .48)";
-          c.shadowBlur = 9;
-          c.shadowOffsetY = 1;
-          c.lineWidth = 12;
-          c.lineJoin = "round";
-          c.lineCap = "round";
-          c.stroke();
-
-          // Fine inner highlight gives the roof a polished, dimensional edge.
-          c.strokeStyle = "rgba(255,247,204,.95)";
-          c.lineWidth = 2;
-          c.beginPath();
-          c.moveTo(Math.round(20 * scale), Math.round(99 * scale));
-          c.lineTo(width / 2, Math.round(12 * scale));
-          c.lineTo(width - Math.round(20 * scale), Math.round(99 * scale));
-          c.stroke();
-
-          // Small gold finials at the roof peak and both eaves.
-          c.fillStyle = "#fff0a4";
-          [[width / 2, Math.round(5 * scale)], [Math.round(12 * scale), Math.round(103 * scale)], [width - Math.round(12 * scale), Math.round(103 * scale)]].forEach(([x, y]) => {
-            c.beginPath();
-            c.arc(x, y, 5, 0, Math.PI * 2);
-            c.fill();
-            c.strokeStyle = "#bd8121";
-            c.lineWidth = 1.5;
-            c.stroke();
           });
 
-          c.restore();
-
-          const logo = new Image();
-          logo.src = document.querySelector(".pbb-logo")?.src || "";
-          if (logo.src) {
-            await new Promise((resolve) => {
-              if (logo.complete) return resolve();
-              logo.onload = resolve;
-              logo.onerror = resolve;
-            });
-            if (logo.naturalWidth) {
-              // Keep the PBB logo proportional and centered within the roof.
-              const logoMaxW = Math.round(88 * scale);
-              const logoMaxH = Math.round(50 * scale);
-              const logoScale = Math.min(
-                logoMaxW / logo.naturalWidth,
-                logoMaxH / logo.naturalHeight
-              );
-              const logoW = logo.naturalWidth * logoScale;
-              const logoH = logo.naturalHeight * logoScale;
-              const roofLogoCenterY = Math.round(68 * scale);
-              c.drawImage(
-                logo,
-                (width - logoW) / 2,
-                roofLogoCenterY - logoH / 2,
-                logoW,
-                logoH
-              );
-            }
-          }
-        } else {
-          c.fillStyle = theme.heading;
-          c.font = "bold 58px Georgia";
-          c.fillText("Merry & Bright", width / 2, 112);
-          c.fillStyle = theme.muted;
-          c.font = "19px Arial";
-          c.fillText("A CHRISTMAS TO REMEMBER  •  2026", width / 2, 153);
-          c.fillStyle = theme.line;
-          c.fillRect(width / 2 - 52, 177, 104, 2);
+          const link = document.createElement("a");
+          link.download = "pbb-photobooth-strip.png";
+          link.href = canvas.toDataURL("image/png");
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+        } catch (error) {
+          console.error("Strip export failed:", error);
+          statusEl.textContent = "Download failed. Please refresh the page and try again.";
+          alert(error && error.message ? error.message : "Unable to export the photo strip.");
+        } finally {
+          downloadBtn.disabled = photos.length < shotCount();
+          downloadBtn.textContent = originalLabel;
         }
-
-        for (let i = 0; i < total; i++) {
-          const img = new Image();
-          img.src = photos[i] || "";
-          if (img.src) {
-            await new Promise((resolve) => {
-              img.onload = resolve;
-              img.onerror = resolve;
-            });
-          }
-          const y = top + i * (photoH + gap);
-          c.fillStyle = theme.mat;
-          c.fillRect(margin - 8, y - 8, photoW + 16, photoH + 16);
-          if (img.complete && img.naturalWidth && img.naturalHeight) {
-            // Same centered object-fit: cover behavior as the browser preview.
-            const sourceRatio = img.naturalWidth / img.naturalHeight;
-            const targetRatio = photoW / photoH;
-            let sx = 0,
-              sy = 0,
-              sw = img.naturalWidth,
-              sh = img.naturalHeight;
-
-            if (sourceRatio > targetRatio) {
-              sw = img.naturalHeight * targetRatio;
-              sx = (img.naturalWidth - sw) / 2;
-            } else if (sourceRatio < targetRatio) {
-              sh = img.naturalWidth / targetRatio;
-              sy = (img.naturalHeight - sh) / 2;
-            }
-
-            c.save();
-            c.beginPath();
-            c.rect(margin, y, photoW, photoH);
-            c.clip();
-            c.drawImage(img, sx, sy, sw, sh, margin, y, photoW, photoH);
-            c.restore();
-          }
-          c.strokeStyle = theme.line;
-          c.lineWidth = Math.round(4 * scale);
-          c.strokeRect(margin, y, photoW, photoH);
-
-          // Recreate the small theme-specific keepsake decorations from the preview.
-          if (theme.pattern === "pbb-navy" && i === 0) {
-            c.save();
-            c.fillStyle = "#f4bd32";
-            c.shadowColor = "#684400";
-            c.shadowBlur = 3;
-            c.font = "bold 30px Georgia";
-            c.textAlign = "right";
-            c.fillText("★", margin + photoW - 4, y + photoH - 2);
-            c.restore();
-          } else if (theme.pattern === "pbb-plaid" && i === 1) {
-            c.save();
-            c.fillStyle = "#f4bd32";
-            c.shadowColor = "#684400";
-            c.shadowBlur = 3;
-            c.font = "bold 30px Georgia";
-            c.textAlign = "right";
-            c.fillText("★", margin + photoW - 4, y + photoH - 2);
-            c.restore();
-          } else if (theme.pattern === "pbb-gingham" && (i === 0 || i === 2)) {
-            c.save();
-            c.translate(margin + 5, y + 5);
-            c.rotate(-0.55);
-            c.fillStyle = "#e8d1a4";
-            c.strokeStyle = "#c8ad7e";
-            c.lineWidth = 1;
-            c.fillRect(-13, -5, 34, 10);
-            c.strokeRect(-13, -5, 34, 10);
-            c.restore();
-          } else if (theme.pattern === "pbb-gingham" && i === 1) {
-            c.save();
-            c.fillStyle = "#27633a";
-            c.shadowColor = "#24452d";
-            c.shadowBlur = 2;
-            c.font = "bold 28px Georgia";
-            c.textAlign = "right";
-            c.fillText("✿", margin + photoW - 2, y + photoH - 1);
-            c.restore();
-          }
-        }
-        if (theme.pattern.startsWith("pbb-")) {
-          c.textAlign = "center";
-          c.fillStyle = theme.heading;
-          c.font = `800 ${Math.round(10 * scale)}px Arial`;
-          c.fillText("PBB PHOTOBOOTH", width / 2, height - Math.round(25 * scale));
-          c.fillStyle = theme.muted;
-          c.font = `600 ${Math.round(8 * scale)}px Arial`;
-          c.fillText("DECEMBER 2026", width / 2, height - Math.round(10 * scale));
-        } else {
-          const footerY = top + total * photoH + (total - 1) * gap + 68;
-          c.fillStyle = theme.heading;
-          c.font = "bold 23px Arial";
-          c.fillText("HOLLY JOLLY BOOTH", width / 2, footerY);
-          c.fillStyle = theme.muted;
-          c.font = "16px Arial";
-          c.fillText(
-            "CAPTURE THE MAGIC • KEEP THE MEMORY",
-            width / 2,
-            footerY + 34,
-          );
-        }
-
-        const a = document.createElement("a");
-        a.download = "holly-jolly-christmas-keepsake.png";
-        a.href = out.toDataURL("image/png");
-        a.click();
       }
       startBtn.addEventListener("click", () => startCamera(cameraSelect.value));
       cameraSelect.addEventListener("change", changeCamera);
